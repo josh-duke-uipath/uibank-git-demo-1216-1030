@@ -1,0 +1,132 @@
+# Runs UiPath Test Manager tests for every pull request into main.
+# Each branch can point at its own test set in tests/testset.txt (feature tests only).
+# Empty file = fall back to the regression test set in repo variable TM_REGRESSION_TESTSET_ID.
+#
+# Repo secrets (Settings > Secrets and variables > Actions > Secrets):
+#   UIPATH_CLIENT_ID, UIPATH_CLIENT_SECRET   (External Application, confidential, app scopes:
+#                                             TM.TestExecutions TM.TestSets; TM.Default is user-only)
+# Repo variables (same page > Variables):
+#   UIPATH_CLOUD_URL (e.g. https://cloud.uipath.com), UIPATH_ORG, UIPATH_TENANT,
+#   TM_PROJECT_ID (GUID), TM_PROJECT_KEY (e.g. ADMGIT), TM_REGRESSION_TESTSET_ID (GUID)
+
+name: Test Manager PR tests
+
+on:
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      testset_id:
+        description: "Test set GUID to run (blank = tests/testset.txt or regression set)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  test-manager:
+    name: Run Test Manager tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CLOUD: ${{ vars.UIPATH_CLOUD_URL }}
+      ORG: ${{ vars.UIPATH_ORG }}
+      TENANT: ${{ vars.UIPATH_TENANT }}
+      PROJECT_ID: ${{ vars.TM_PROJECT_ID }}
+      PROJECT_KEY: ${{ vars.TM_PROJECT_KEY }}
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Pick test set for this branch
+        id: pick
+        run: |
+          TS="${{ github.event.inputs.testset_id }}"
+          if [ -z "$TS" ] && [ -f tests/testset.txt ]; then
+            TS="$(grep -v '^#' tests/testset.txt | tr -d '[:space:]')"
+          fi
+          if [ -z "$TS" ]; then
+            TS="${{ vars.TM_REGRESSION_TESTSET_ID }}"
+            echo "scope=Regression (all tests)" >> "$GITHUB_OUTPUT"
+          else
+            echo "scope=Branch test set from tests/testset.txt" >> "$GITHUB_OUTPUT"
+          fi
+          echo "testset=$TS" >> "$GITHUB_OUTPUT"
+          echo "Branch ${{ github.head_ref || github.ref_name }} -> test set $TS"
+
+      - name: Get UiPath token
+        id: token
+        run: |
+          TOKEN=$(curl -s -X POST "$CLOUD/identity_/connect/token" \
+            -d grant_type=client_credentials \
+            -d client_id="${{ secrets.UIPATH_CLIENT_ID }}" \
+            -d client_secret="${{ secrets.UIPATH_CLIENT_SECRET }}" \
+            -d scope="TM.TestExecutions TM.TestSets" | jq -r .access_token)
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then echo "::error::Token request failed"; exit 1; fi
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Start test set execution
+        id: start
+        run: |
+          BASE="$CLOUD/$ORG/$TENANT/testmanager_/api/v2/$PROJECT_ID"
+          EXEC_ID=$(curl -s -X POST \
+            -H "Authorization: Bearer ${{ steps.token.outputs.token }}" \
+            -H "Content-Length: 0" \
+            "$BASE/testsets/${{ steps.pick.outputs.testset }}/startexecute?executionType=automated" | jq -r .id)
+          if [ -z "$EXEC_ID" ] || [ "$EXEC_ID" = "null" ]; then echo "::error::Could not start the test set"; exit 1; fi
+          URL="$CLOUD/$ORG/$TENANT/testmanager_/$PROJECT_KEY/testexecutions/$EXEC_ID"
+          echo "exec_id=$EXEC_ID" >> "$GITHUB_OUTPUT"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Test Manager execution: $URL"
+
+      - name: Wait for results (poll every 30s)
+        id: wait
+        run: |
+          BASE="$CLOUD/$ORG/$TENANT/testmanager_/api/v2/$PROJECT_ID"
+          for i in $(seq 1 80); do
+            R=$(curl -s -H "Authorization: Bearer ${{ steps.token.outputs.token }}" \
+              "$BASE/testexecutions/${{ steps.start.outputs.exec_id }}/withstats")
+            STATUS=$(echo "$R" | jq -r .status)
+            PASSED=$(echo "$R" | jq -r '.passed // 0')
+            FAILED=$(echo "$R" | jq -r '.failed // 0')
+            echo "[$i] status=$STATUS passed=$PASSED failed=$FAILED"
+            case "$STATUS" in Passed|Failed|Finished|Cancelled) break;; esac
+            sleep 30
+          done
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          echo "passed=$PASSED" >> "$GITHUB_OUTPUT"
+          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
+
+      - name: Job summary with Test Manager link
+        if: always()
+        run: |
+          {
+            echo "## Test Manager results"
+            echo ""
+            echo "| Branch | Scope | Status | Passed | Failed |"
+            echo "|---|---|---|---|---|"
+            echo "| ${{ github.head_ref || github.ref_name }} | ${{ steps.pick.outputs.scope }} | ${{ steps.wait.outputs.status }} | ${{ steps.wait.outputs.passed }} | ${{ steps.wait.outputs.failed }} |"
+            echo ""
+            echo "[Open the execution in Test Manager](${{ steps.start.outputs.url }})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail the check if any test failed
+        run: |
+          if [ "${{ steps.wait.outputs.failed }}" != "0" ] || [ "${{ steps.wait.outputs.status }}" = "Cancelled" ] || [ "${{ steps.wait.outputs.status }}" = "Failed" ]; then
+            echo "::error title=Test Manager::${{ steps.wait.outputs.failed }} test(s) failed. Details: ${{ steps.start.outputs.url }}"
+            exit 1
+          fi
+          echo "All tests passed."
+
+      - name: Open a GitHub issue when tests fail (demo of automatic defect creation)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BR="${{ github.head_ref }}"
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Test Manager failure on $BR" \
+            --body "Test Manager reported ${{ steps.wait.outputs.failed }} failed test(s) for PR #${{ github.event.pull_request.number }} on branch $BR. Execution: ${{ steps.start.outputs.url }}. Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
