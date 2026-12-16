@@ -1,0 +1,3 @@
+# Test set GUID this branch runs on its pull request.
+# Leave empty on main = full regression set (repo variable TM_REGRESSION_TESTSET_ID).
+# On a feature branch, paste the GUID of that feature's test set so the PR runs only its tests.
