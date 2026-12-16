@@ -4,7 +4,7 @@
 #
 # Repo secrets (Settings > Secrets and variables > Actions > Secrets):
 #   UIPATH_CLIENT_ID, UIPATH_CLIENT_SECRET   (External Application, confidential, app scopes:
-#                                             TM.Default TM.TestExecutions TM.TestSets)
+#                                             TM.TestExecutions TM.TestSets; TM.Default is user-only)
 # Repo variables (same page > Variables):
 #   UIPATH_CLOUD_URL (e.g. https://cloud.uipath.com), UIPATH_ORG, UIPATH_TENANT,
 #   TM_PROJECT_ID (GUID), TM_PROJECT_KEY (e.g. ADMGIT), TM_REGRESSION_TESTSET_ID (GUID)
@@ -63,7 +63,7 @@ jobs:
             -d grant_type=client_credentials \
             -d client_id="${{ secrets.UIPATH_CLIENT_ID }}" \
             -d client_secret="${{ secrets.UIPATH_CLIENT_SECRET }}" \
-            -d scope="TM.Default TM.TestExecutions TM.TestSets" | jq -r .access_token)
+            -d scope="TM.TestExecutions TM.TestSets" | jq -r .access_token)
           if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then echo "::error::Token request failed"; exit 1; fi
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
