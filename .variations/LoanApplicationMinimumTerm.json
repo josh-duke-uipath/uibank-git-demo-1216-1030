@@ -1,0 +1,32 @@
+[
+  {
+    "Scenario": "Small loan, moderate income, 1-year term",
+    "Email": "josh.duke@uipath.com",
+    "LoanAmount": "10000",
+    "LoanTerm": "1",
+    "YearlyIncome": "45000",
+    "Age": "25",
+    "ExpectedMessage": "You've been approved for a loan with UiBank!",
+    "CredentialAssetName": "UiBank_Credential"
+  },
+  {
+    "Scenario": "Mid-size loan, high income, 1-year term",
+    "Email": "josh.duke@uipath.com",
+    "LoanAmount": "30000",
+    "LoanTerm": "1",
+    "YearlyIncome": "120000",
+    "Age": "38",
+    "ExpectedMessage": "You've been approved for a loan with UiBank!",
+    "CredentialAssetName": "UiBank_Credential"
+  },
+  {
+    "Scenario": "Large loan, very high income, 1-year term",
+    "Email": "josh.duke@uipath.com",
+    "LoanAmount": "75000",
+    "LoanTerm": "1",
+    "YearlyIncome": "250000",
+    "Age": "50",
+    "ExpectedMessage": "You've been approved for a loan with UiBank!",
+    "CredentialAssetName": "UiBank_Credential"
+  }
+]

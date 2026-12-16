@@ -1,0 +1,29 @@
+[
+  {
+    "Scenario": "Mid-size loan, high income, 10-year term",
+    "Email": "josh.duke@uipath.com",
+    "LoanAmount": "65000",
+    "LoanTerm": "10",
+    "YearlyIncome": "150000",
+    "Age": "35",
+    "ExpectedMessage": "You've been approved for a loan with UiBank!"
+  },
+  {
+    "Scenario": "Small loan, moderate income, 10-year term",
+    "Email": "josh.duke@uipath.com",
+    "LoanAmount": "20000",
+    "LoanTerm": "10",
+    "YearlyIncome": "120000",
+    "Age": "42",
+    "ExpectedMessage": "You've been approved for a loan with UiBank!"
+  },
+  {
+    "Scenario": "Large loan, very high income, 10-year term",
+    "Email": "josh.duke@uipath.com",
+    "LoanAmount": "100000",
+    "LoanTerm": "10",
+    "YearlyIncome": "300000",
+    "Age": "55",
+    "ExpectedMessage": "You've been approved for a loan with UiBank!"
+  }
+]

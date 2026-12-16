@@ -1,0 +1,27 @@
+[
+    {
+        "Scenario":  "Valid loan 1 - 50000 / 3 years (applied via UI)",
+        "ExpectedResult":  "Found",
+        "LoanId":  "6b1030fb24a291b179ffc132"
+    },
+    {
+        "Scenario":  "Valid loan 2 - 25000 / 5 years (applied via UI)",
+        "ExpectedResult":  "Found",
+        "LoanId":  "6b1032d824a291b179ffc134"
+    },
+    {
+        "Scenario":  "Valid loan 3 - 50000 / 5 years (existing demo record)",
+        "ExpectedResult":  "Found",
+        "LoanId":  "6b0e5a0afcf07ea2cb8afc22"
+    },
+    {
+        "Scenario":  "Invalid loan 1 - valid ID with last digits altered",
+        "ExpectedResult":  "NotFound",
+        "LoanId":  "6b1030fb24a291b179ffc999"
+    },
+    {
+        "Scenario":  "Invalid loan 2 - valid ID with last digits altered",
+        "ExpectedResult":  "NotFound",
+        "LoanId":  "6b1032d824a291b179ffc000"
+    }
+]

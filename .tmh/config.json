@@ -1,0 +1,9 @@
+{
+  "issueKeyTestcaseValues": {},
+  "testManagerBasePath": "https://staging.uipath.com/uipathlabstestcloud/Playground/testmanager_",
+  "defaultProject": {
+    "id": "b352622b-dfc2-0000-4926-0b49c1950f44",
+    "name": "UiBank Application",
+    "key": "UIBNK"
+  }
+}
