@@ -14,6 +14,8 @@ name: Test Manager PR tests
 on:
   pull_request:
     branches: [ main ]
+  push:
+    branches: [ main ]   # every merge to main runs the full regression set
   workflow_dispatch:
     inputs:
       testset_id:
@@ -44,6 +46,10 @@ jobs:
         id: pick
         run: |
           TS="${{ github.event.inputs.testset_id }}"
+          # main always runs the full regression set, whatever tests/testset.txt says
+          if [ -z "$TS" ] && [ "${{ github.event_name }}" = "push" ]; then
+            TS="${{ vars.TM_REGRESSION_TESTSET_ID }}"
+          fi
           if [ -z "$TS" ] && [ -f tests/testset.txt ]; then
             TS="$(grep -v '^#' tests/testset.txt | tr -d '[:space:]')"
           fi
