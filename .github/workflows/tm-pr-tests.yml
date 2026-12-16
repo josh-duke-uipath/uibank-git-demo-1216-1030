@@ -59,12 +59,13 @@ jobs:
       - name: Get UiPath token
         id: token
         run: |
-          TOKEN=$(curl -s -X POST "$CLOUD/identity_/connect/token" \
+          RESP=$(curl -s -X POST "$CLOUD/identity_/connect/token" \
             -d grant_type=client_credentials \
             -d client_id="${{ secrets.UIPATH_CLIENT_ID }}" \
             -d client_secret="${{ secrets.UIPATH_CLIENT_SECRET }}" \
-            -d scope="TM.TestExecutions TM.TestSets" | jq -r .access_token)
-          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then echo "::error::Token request failed"; exit 1; fi
+            -d scope="TM.TestExecutions TM.TestSets")
+          TOKEN=$(echo "$RESP" | jq -r '.access_token // empty' 2>/dev/null)
+          if [ -z "$TOKEN" ]; then echo "::error::Token request failed: $(echo "$RESP" | jq -r '(.error // "no-json") + " " + (.error_description // "")' 2>/dev/null || echo non-json-response)"; exit 1; fi
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
 
